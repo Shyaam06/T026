@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, claims, dashboard, items, matching, notifications
+from app.api import admin, auth, claims, dashboard, items, matching, notifications
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -42,6 +42,8 @@ async def unhandled_exception_handler(request, exc):
 
 
 app.include_router(auth.router, prefix="/api")
+app.include_router(admin.me_router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(matching.router, prefix="/api")

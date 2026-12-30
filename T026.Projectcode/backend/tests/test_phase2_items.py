@@ -52,6 +52,11 @@ def test_get_my_items_requires_auth(client):
     assert res.status_code == 401
 
 
+def test_list_community_items_requires_auth(client):
+    res = client.get("/api/items")
+    assert res.status_code == 401
+
+
 def test_get_item_requires_auth(client):
     res = client.get(f"/api/items/{SAMPLE_ITEM_ID}")
     assert res.status_code == 401
@@ -65,6 +70,7 @@ def test_update_item_status_requires_auth(client):
 def test_endpoints_reject_invalid_token(client):
     headers = {"Authorization": "Bearer not-a-real-jwt"}
     assert client.post("/api/items", json=VALID_ITEM_PAYLOAD, headers=headers).status_code == 401
+    assert client.get("/api/items", headers=headers).status_code == 401
     assert client.get("/api/items/mine", headers=headers).status_code == 401
     assert client.get(f"/api/items/{SAMPLE_ITEM_ID}", headers=headers).status_code == 401
 

@@ -14,7 +14,12 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi import status as http_status
 
-from app.core.security import CurrentUser, get_current_user
+from app.core.security import (
+    CurrentUser,
+    ensure_user_not_blocked,
+    get_current_user,
+    touch_user_last_active,
+)
 from app.database.connection import get_supabase_admin_client
 from app.models.item import Item, ItemCreate, ItemStatusUpdate, ReportType
 
@@ -48,6 +53,8 @@ async def create_item(
     account or set an arbitrary initial status.
     """
     supabase = get_supabase_admin_client()
+    ensure_user_not_blocked(current_user.id)
+    touch_user_last_active(current_user.id)
     row = {
         "user_id": current_user.id,
         "report_type": payload.report_type.value,
@@ -96,6 +103,61 @@ async def create_item(
     return created_item
 
 
+def _attach_reporter_names(rows: list[dict], supabase) -> list[Item]:
+    """Attach each uploader's display name from profiles without exposing emails."""
+    if not rows:
+        return []
+
+    user_ids = list({row["user_id"] for row in rows if row.get("user_id")})
+    name_map: dict[str, str] = {}
+    if user_ids:
+        try:
+            profiles_res = (
+                supabase.table("profiles")
+                .select("id,full_name,email")
+                .in_("id", user_ids)
+                .execute()
+            )
+            for p in profiles_res.data or []:
+                full_name = (p.get("full_name") or "").strip()
+                email = (p.get("email") or "").strip()
+                fallback = email.split("@")[0] if "@" in email else "Community Member"
+                name_map[p["id"]] = full_name or fallback
+        except Exception:
+            name_map = {}
+
+    enriched: list[Item] = []
+    for row in rows:
+        item_data = {**row, "reporter_name": name_map.get(row.get("user_id", ""), "Community Member")}
+        enriched.append(Item(**item_data))
+    return enriched
+
+
+@router.get("", response_model=list[Item])
+async def list_community_items(
+    report_type: ReportType | None = Query(
+        default=None, description="Optional filter for LOST or FOUND items."
+    ),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> list[Item]:
+    """List all visible (non-hidden) lost and found reports across all accounts."""
+    _ = current_user
+    supabase = get_supabase_admin_client()
+    query = supabase.table("items").select("*").eq("is_hidden", False)
+    if report_type:
+        query = query.eq("report_type", report_type.value)
+
+    try:
+        result = query.order("created_at", desc=True).execute()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail="Could not load community reports. Please try again.",
+        ) from exc
+
+    return _attach_reporter_names(result.data or [], supabase)
+
+
 @router.get("/mine", response_model=list[Item])
 async def get_my_items(
     report_type: ReportType | None = Query(
@@ -122,7 +184,7 @@ async def get_my_items(
             detail="Could not load your reports. Please try again.",
         ) from exc
 
-    return [Item(**row) for row in result.data]
+    return _attach_reporter_names(result.data or [], supabase)
 
 
 @router.get("/{item_id}", response_model=Item)
@@ -150,7 +212,9 @@ async def get_item(
 
     if not result or not result.data:
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Item not found.")
-    return Item(**result.data)
+    if result.data.get("is_hidden") and result.data.get("user_id") != current_user.id:
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Item not found.")
+    return _attach_reporter_names([result.data], supabase)[0]
 
 
 @router.patch("/{item_id}/status", response_model=Item)

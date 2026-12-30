@@ -1,43 +1,60 @@
-import type { ItemStatus } from '@/types'
+import type { ItemStatus, MatchStatus, ReportType } from '@/types'
+import { getMatchStatusLabel } from '@/utils/matchDisplay'
 
 const STATUS_CONFIG: Record<
   ItemStatus,
-  { label: string; bg: string; text: string; border: string; dot: string }
+  { label: string; classes: string; dot: string }
 > = {
   ACTIVE: {
     label: 'Active',
-    bg: 'bg-emerald-500/15',
-    text: 'text-emerald-300',
-    border: 'border-emerald-500/30',
-    dot: 'bg-emerald-400 animate-pulse',
+    classes: 'bg-found-bg text-found-text border-found-border',
+    dot: 'bg-found-text animate-pulse',
   },
   MATCHED: {
     label: 'Match Found',
-    bg: 'bg-purple-500/15',
-    text: 'text-purple-300',
-    border: 'border-purple-500/30',
-    dot: 'bg-purple-400',
+    classes: 'bg-primary-light text-primary border-indigo-200',
+    dot: 'bg-primary',
   },
   CLAIMED: {
     label: 'Claimed',
-    bg: 'bg-amber-500/15',
-    text: 'text-amber-300',
-    border: 'border-amber-500/30',
-    dot: 'bg-amber-400',
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    dot: 'bg-amber-600',
   },
   RECOVERED: {
     label: 'Recovered',
-    bg: 'bg-cyan-500/15',
-    text: 'text-cyan-300',
-    border: 'border-cyan-500/30',
-    dot: 'bg-cyan-400',
+    classes: 'bg-recovered-bg text-recovered-text border-cyan-200',
+    dot: 'bg-recovered-text',
   },
   CLOSED: {
     label: 'Closed',
-    bg: 'bg-slate-800/80',
-    text: 'text-slate-400',
-    border: 'border-slate-700',
-    dot: 'bg-slate-500',
+    classes: 'bg-slate-100 text-ink-body border-line',
+    dot: 'bg-ink-small',
+  },
+}
+
+const REPORT_TYPE_CONFIG: Record<ReportType, { classes: string; dot: string }> = {
+  LOST: {
+    classes: 'bg-lost-bg text-lost-text border-lost-border',
+    dot: 'bg-lost-text',
+  },
+  FOUND: {
+    classes: 'bg-found-bg text-found-text border-found-border',
+    dot: 'bg-found-text',
+  },
+}
+
+const MATCH_STATUS_CONFIG: Record<MatchStatus, { classes: string; dot: string }> = {
+  POTENTIAL: {
+    classes: 'bg-primary-light text-primary border-indigo-200',
+    dot: 'bg-primary',
+  },
+  CONFIRMED: {
+    classes: 'bg-found-bg text-found-text border-found-border',
+    dot: 'bg-found-text',
+  },
+  REJECTED: {
+    classes: 'bg-lost-bg text-lost-text border-lost-border',
+    dot: 'bg-lost-text',
   },
 }
 
@@ -52,23 +69,55 @@ export function StatusBadge({
 }) {
   const config = STATUS_CONFIG[status] || {
     label: status,
-    bg: 'bg-slate-800',
-    text: 'text-slate-300',
-    border: 'border-slate-700',
-    dot: 'bg-slate-400',
+    classes: 'bg-slate-100 text-ink-body border-line',
+    dot: 'bg-ink-small',
   }
 
-  const sizeClasses =
-    size === 'sm'
-      ? 'px-2.5 py-0.5 text-xs'
-      : 'px-3 py-1 text-sm'
+  const sizeClasses = size === 'sm' ? 'px-2.5 py-0.5' : 'px-3 py-1'
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium border ${config.bg} ${config.text} ${config.border} ${sizeClasses} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border text-badge font-semibold ${config.classes} ${sizeClasses} ${className}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
       {config.label}
+    </span>
+  )
+}
+
+export function ReportTypeBadge({
+  reportType,
+  className = '',
+}: {
+  reportType: ReportType
+  className?: string
+}) {
+  const config = REPORT_TYPE_CONFIG[reportType]
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-badge font-semibold uppercase ${config.classes} ${className}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
+      {reportType}
+    </span>
+  )
+}
+
+export function MatchStatusBadge({
+  status,
+  className = '',
+}: {
+  status?: MatchStatus | null
+  className?: string
+}) {
+  const normalized: MatchStatus = status === 'CONFIRMED' || status === 'REJECTED' ? status : 'POTENTIAL'
+  const config = MATCH_STATUS_CONFIG[normalized]
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-badge font-semibold ${config.classes} ${className}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
+      {getMatchStatusLabel(normalized)}
     </span>
   )
 }

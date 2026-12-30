@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi import status as http_status
 from pydantic import BaseModel
 
+from app.api.items import _attach_reporter_names
 from app.core.config import get_settings
 from app.core.security import CurrentUser, get_current_user
 from app.database.connection import get_supabase_admin_client
@@ -115,11 +116,21 @@ def _get_matches_with_other_item(item_id: str, supabase) -> list[Match]:
                 detail="Could not load matched item details.",
             ) from exc
 
+    enriched_map: dict[str, Item] = {}
+    if item_map:
+        enriched_list = _attach_reporter_names(
+            [row for row in item_map.values() if not row.get("is_hidden")],
+            supabase,
+        )
+        enriched_map = {item.id: item for item in enriched_list}
+
     result: list[Match] = []
     for m in matches_data:
         other_id = m["found_item_id"] if m["lost_item_id"] == item_id else m["lost_item_id"]
-        matched_raw = item_map.get(other_id)
-        matched_item = Item(**matched_raw) if matched_raw else None
+        raw_other = item_map.get(other_id)
+        if raw_other and raw_other.get("is_hidden"):
+            continue
+        matched_item = enriched_map.get(other_id)
         result.append(Match(**m, matched_item=matched_item))
 
     return result

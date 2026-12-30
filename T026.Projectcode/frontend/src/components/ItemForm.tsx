@@ -1,6 +1,7 @@
 import {
   useRef,
   useState,
+  useEffect,
   type ChangeEvent,
   type FormEvent,
   type DragEvent,
@@ -23,8 +24,8 @@ import {
   Key,
   Briefcase,
   Layers,
-  ShieldCheck,
   Eye,
+  RefreshCw,
 } from 'lucide-react'
 import { AppLayout } from '@/layouts/AppLayout'
 import { api } from '@/services/api'
@@ -40,7 +41,7 @@ import {
 } from '@/utils/itemValidation'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { Badge } from '@/components/ui/Badge'
+import { ReportTypeBadge } from '@/components/StatusBadge'
 import type { Item, ItemCategory, ReportType } from '@/types'
 
 function emptyValues(): ItemFormValues {
@@ -87,6 +88,12 @@ export function ItemForm({ reportType }: ItemFormProps) {
 
   const isLost = reportType === 'LOST'
   const busy = stage !== 'idle'
+
+  useEffect(() => {
+    setErrors({})
+    setSubmitError(null)
+    setSuccess(null)
+  }, [reportType])
 
   function updateField<K extends keyof ItemFormValues>(key: K, value: ItemFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
@@ -139,6 +146,7 @@ export function ItemForm({ reportType }: ItemFormProps) {
   function resetForm() {
     setValues(emptyValues())
     setErrors({})
+    setSubmitError(null)
     if (imagePreview) URL.revokeObjectURL(imagePreview)
     setImagePreview(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
@@ -175,69 +183,59 @@ export function ItemForm({ reportType }: ItemFormProps) {
     }
   }
 
-  // Success Confirmation Screen
   if (success) {
     return (
       <AppLayout>
         <div className="mx-auto max-w-xl py-8">
-          <Card className="overflow-hidden border-emerald-500/30 bg-[#121622] p-8 text-center shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 ring-8 ring-emerald-500/10 border border-emerald-500/30">
-              <CheckCircle2 className="h-9 w-9" />
+          <Card className="border-found-border text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[10px] bg-found-bg text-found-text border border-found-border">
+              <CheckCircle2 className="h-8 w-8" />
             </div>
 
-            <Badge variant="success" size="sm" className="mt-4">
-              Report Successfully Filed
-            </Badge>
-
-            <h2 className="mt-2 text-2xl font-black tracking-tight text-white">
+            <h2 className="mt-4 text-page-title font-bold tracking-tight text-ink-heading">
               {isLost ? 'Lost Item' : 'Found Item'} Registered
             </h2>
-
-            <p className="mt-2 text-sm text-slate-400 leading-relaxed max-w-md mx-auto font-medium">
-              Your report for <span className="font-bold text-white">"{success.item_name}"</span> has been saved and is ready for matching.
+            <p className="mt-2 text-ui-body font-medium text-ink-small max-w-md mx-auto">
+              <span className="font-semibold text-ink-heading">"{success.item_name}"</span> has been saved and indexed for AI matching.
             </p>
 
-            {/* Summary Preview Box */}
-            <div className="mt-6 rounded-2xl border border-slate-800 bg-[#0c101a] p-4 text-left flex items-center gap-4">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-800 border border-slate-700">
-                {success.image_url ? (
-                  <img
-                    src={success.image_url}
-                    alt={success.item_name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : null}
-              </div>
+            {/* Summary Preview */}
+            <div className="mt-6 rounded-[16px] border border-line bg-page p-4 text-left flex items-center gap-4">
+              {success.image_url && (
+                <img
+                  src={success.image_url}
+                  alt={success.item_name}
+                  className="h-14 w-14 shrink-0 rounded-[10px] object-cover border border-line"
+                />
+              )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white truncate">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-item-name font-semibold text-ink-heading truncate">
                     {success.item_name}
                   </span>
-                  <Badge variant={isLost ? 'danger' : 'success'} size="sm">
-                    {success.report_type}
-                  </Badge>
+                  <ReportTypeBadge reportType={success.report_type} />
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5 font-medium">
-                  Category: <span className="font-semibold text-slate-200">{success.category}</span> • Location: <span className="font-semibold text-slate-200">{success.location}</span>
+                <p className="text-caption font-normal text-ink-small mt-1">
+                  {success.category} • {success.location}
                 </p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-2.5">
               <Button
+                onClick={() => navigate(`/matches/${success.id}`)}
+                className="w-full sm:w-auto"
+                icon={<Sparkles className="h-4 w-4" />}
+              >
+                Check AI Matches
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() => navigate(`/items/${success.id}`)}
                 className="w-full sm:w-auto"
                 icon={<Eye className="h-4 w-4" />}
               >
                 View Details
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => navigate(`/my-items?type=${reportType}`)}
-                className="w-full sm:w-auto"
-              >
-                Go to My Reports
               </Button>
               <Button
                 variant="ghost"
@@ -258,68 +256,111 @@ export function ItemForm({ reportType }: ItemFormProps) {
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-3xl pb-12">
-        {/* Top Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant={isLost ? 'danger' : 'success'} size="sm" dot>
-              {isLost ? 'Lost Item Form' : 'Found Item Form'}
-            </Badge>
+      <div className="w-full pb-12 space-y-6">
+        {/* Header + Report Type Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-line pb-5">
+          <div>
+            <p
+              className={`text-badge font-semibold uppercase tracking-wider ${
+                isLost ? 'text-lost-text' : 'text-found-text'
+              }`}
+            >
+              {isLost ? 'Lost Item Report' : 'Found Item Report'}
+            </p>
+            <h1 className="mt-1 text-page-title font-bold tracking-tight text-ink-heading leading-tight">
+              Report {isLost ? 'a Lost' : 'a Found'} Item
+            </h1>
+            <p className="mt-1 text-ui-body font-medium text-ink-small">
+              {isLost
+                ? 'Add clear item details and a photo so our AI can alert you on matching found reports.'
+                : 'Log the item you found so the rightful owner can recognize and claim it.'}
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Report {isLost ? 'a Lost' : 'a Found'} Item
-          </h1>
-          <p className="mt-1 text-sm text-slate-400 font-medium">
-            {isLost
-              ? 'Provide clear details and a photo so potential finders can identify and match your item.'
-              : 'Found an item? Upload a photo and location so the rightful owner can recognize it.'}
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+            <Button
+              type="button"
+              variant={isLost ? 'primary' : 'outline'}
+              disabled={busy}
+              onClick={() => navigate('/report/lost')}
+            >
+              Report Lost
+            </Button>
+            <Button
+              type="button"
+              variant={!isLost ? 'found' : 'outline'}
+              disabled={busy}
+              onClick={() => navigate('/report/found')}
+            >
+              Report Found
+            </Button>
+          </div>
         </div>
 
-        {/* Global Submit Error */}
+        {/* Submit Error */}
         {submitError && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-4 text-sm text-rose-300 shadow-xs">
-            <AlertCircle className="h-5 w-5 shrink-0 text-rose-400 mt-0.5" />
+          <div className="flex items-start gap-3 rounded-[16px] border border-lost-border bg-lost-bg p-4 text-ui-body text-lost-text">
+            <AlertCircle className="h-5 w-5 shrink-0 text-lost-text mt-0.5" />
             <div>
-              <p className="font-bold">Submission failed</p>
-              <p className="text-xs text-rose-300 mt-0.5">{submitError}</p>
+              <p className="font-semibold">Could not submit report</p>
+              <p className="text-caption font-normal text-lost-text mt-0.5">{submitError}</p>
             </div>
           </div>
         )}
 
-        {/* Main Form Card */}
-        <Card className="p-6 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.4)] border-slate-800/90 bg-[#121622]">
-          <form onSubmit={handleSubmit} noValidate className="space-y-7">
-            {/* Section 1: Photo Upload */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  Item Photo <span className="text-rose-400">*</span>
+        {/* Balanced 2-Column Form Layout */}
+        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* Left Column (5 cols): Photo Upload + Tips */}
+          <div className="lg:col-span-5 space-y-4 min-w-0">
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider">
+                  Item Photo <span className="text-lost-text">*</span>
                 </label>
-                <span className="text-xs text-slate-500 font-medium">JPEG, PNG, WebP (up to {MAX_IMAGE_SIZE_MB}MB)</span>
+                <span className="text-badge font-semibold text-ink-small">
+                  JPG, PNG, WebP • Max {MAX_IMAGE_SIZE_MB}MB
+                </span>
               </div>
 
               {imagePreview ? (
-                <div className="relative group overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 max-w-sm mx-auto sm:mx-0">
-                  <img
-                    src={imagePreview}
-                    alt="Uploaded preview"
-                    className="h-56 w-full object-cover transition-transform group-hover:scale-102"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                  <button
-                    type="button"
-                    onClick={clearImage}
-                    disabled={busy}
-                    className="absolute top-3 right-3 rounded-full bg-slate-900/90 p-1.5 text-slate-300 shadow-md backdrop-blur-xs hover:bg-slate-800 hover:text-rose-400 transition-colors cursor-pointer border border-slate-700"
-                    aria-label="Remove image"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                  <div className="absolute bottom-3 left-3 text-white text-xs font-semibold flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                    Photo attached
+                <div className="space-y-3">
+                  <div className="relative group overflow-hidden rounded-[10px] border border-line bg-page">
+                    <img
+                      src={imagePreview}
+                      alt="Uploaded preview"
+                      className="h-60 w-full object-cover"
+                    />
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={busy}
+                        className="min-h-[44px] rounded-[10px] bg-surface/95 px-3 text-ui-body font-medium text-ink-heading border border-line shadow-sm hover:bg-surface cursor-pointer inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearImage}
+                        disabled={busy}
+                        className="min-h-[44px] min-w-[44px] rounded-[10px] bg-surface/95 text-ink-body border border-line shadow-sm hover:text-lost-text hover:bg-surface cursor-pointer inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label="Remove image"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
+                  {values.imageFile && (
+                    <div className="flex items-center justify-between gap-2 text-caption font-normal text-ink-small px-1">
+                      <span className="truncate font-medium min-w-0 flex-1">
+                        {values.imageFile.name}
+                      </span>
+                      <span className="text-ink-small shrink-0">
+                        {(values.imageFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div
@@ -327,20 +368,20 @@ export function ItemForm({ reportType }: ItemFormProps) {
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center cursor-pointer transition-all duration-200 ${
+                  className={`flex h-60 flex-col items-center justify-center rounded-[10px] border-2 border-dashed p-6 text-center cursor-pointer transition-all ${
                     isDragging
-                      ? 'border-indigo-500 bg-indigo-950/40 scale-[1.01]'
-                      : 'border-slate-800 bg-[#0c101a]/70 hover:border-slate-700 hover:bg-[#0c101a]'
-                  } ${errors.imageFile ? 'border-rose-500/50 bg-rose-950/20' : ''}`}
+                      ? 'border-primary bg-primary-light'
+                      : 'border-line bg-page hover:border-primary hover:bg-primary-light/50'
+                  } ${errors.imageFile ? 'border-lost-text bg-lost-bg/50' : ''}`}
                 >
-                  <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-400 mb-3 shadow-2xs border border-indigo-500/20">
-                    <UploadCloud className="h-6 w-6" />
+                  <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-primary-light text-primary mb-3 border border-indigo-200">
+                    <UploadCloud className="h-5 w-5" />
                   </div>
-                  <p className="text-sm font-bold text-white">
-                    Click to upload or drag &amp; drop item photo
+                  <p className="text-ui-body font-medium text-ink-heading">
+                    Click to upload or drag &amp; drop
                   </p>
-                  <p className="mt-1 text-xs text-slate-400 font-medium">
-                    Clear, well-lit photos make identifying items much easier
+                  <p className="mt-1 text-caption font-normal text-ink-small max-w-xs">
+                    A clear photo boosts visual AI matching accuracy
                   </p>
                 </div>
               )}
@@ -354,47 +395,61 @@ export function ItemForm({ reportType }: ItemFormProps) {
               />
 
               {errors.imageFile && (
-                <p className="mt-2 text-xs font-semibold text-rose-400 flex items-center gap-1">
-                  <AlertCircle className="h-3.5 w-3.5" />
+                <p className="mt-2 text-caption font-normal text-lost-text flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
                   {errors.imageFile}
                 </p>
               )}
-            </div>
+            </Card>
 
-            {/* Section 2: Item Name */}
+            {/* Minimalist AI Matching Tips */}
+            <Card className="bg-primary-light border-indigo-200 shadow-none">
+              <div className="flex items-center gap-2 text-badge font-semibold text-primary uppercase tracking-wider mb-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                <span>Tips for better matches</span>
+              </div>
+              <ul className="space-y-1.5 text-caption font-normal text-ink-body">
+                <li>• Mention color, brand, stickers, or unique scratches</li>
+                <li>• Use specific campus spots (e.g. "A Block Ground Floor")</li>
+                <li>• Avoid blurry backgrounds when photographing small items</li>
+              </ul>
+            </Card>
+          </div>
+
+          {/* Right Column (7 cols): Item Details */}
+          <Card className="lg:col-span-7 space-y-5 min-w-0">
+            {/* Item Name */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  Item Name <span className="text-rose-400">*</span>
+                <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider">
+                  Item Name <span className="text-lost-text">*</span>
                 </label>
-                <span className="text-xs text-slate-500 font-medium">{values.item_name.length}/100</span>
+                <span className="text-badge font-semibold text-ink-small">{values.item_name.length}/100</span>
               </div>
               <input
                 type="text"
                 value={values.item_name}
                 onChange={(e) => updateField('item_name', e.target.value)}
                 disabled={busy}
-                placeholder="e.g. Space Gray Apple MacBook Pro 14'"
+                placeholder="e.g. Golden Parker Pen, Black Dell Charger"
                 maxLength={100}
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-all font-medium bg-[#0c101a] ${
+                className={`w-full min-h-[44px] rounded-[10px] border px-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:outline-none focus:ring-2 transition-all bg-surface ${
                   errors.item_name
-                    ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                    : 'border-slate-800 focus:border-indigo-500 focus:ring-indigo-500/20'
+                    ? 'border-lost-text focus:border-lost-text focus:ring-rose-500/20'
+                    : 'border-line focus:border-primary focus:ring-primary/20'
                 }`}
               />
               {errors.item_name && (
-                <p className="mt-1.5 text-xs font-semibold text-rose-400">{errors.item_name}</p>
+                <p className="mt-1 text-caption font-normal text-lost-text">{errors.item_name}</p>
               )}
             </div>
 
-            {/* Section 3: Category Picker */}
+            {/* Compact Category Chips */}
             <div>
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-2">
-                Category <span className="text-rose-400">*</span>
+              <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider block mb-2">
+                Category <span className="text-lost-text">*</span>
               </label>
-
-              {/* Visual category pills */}
-              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-5 gap-2 mb-2.5">
+              <div className="flex flex-wrap gap-2">
                 {ITEM_CATEGORIES.map((cat) => {
                   const Icon = CATEGORY_ICONS[cat]
                   const isSelected = values.category === cat
@@ -404,131 +459,126 @@ export function ItemForm({ reportType }: ItemFormProps) {
                       type="button"
                       onClick={() => updateField('category', cat)}
                       disabled={busy}
-                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border px-3.5 py-2 text-ui-body font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                         isSelected
-                          ? 'border-indigo-500 bg-indigo-600/20 text-indigo-200 ring-2 ring-indigo-500/30 shadow-sm shadow-indigo-500/10'
-                          : 'border-slate-800 bg-[#0c101a] text-slate-400 hover:border-slate-700 hover:bg-slate-800/60 hover:text-slate-200'
+                          ? 'border-primary bg-primary-light text-primary'
+                          : 'border-line bg-page text-ink-body hover:bg-surface hover:border-slate-300 hover:text-ink-heading'
                       }`}
                     >
-                      <Icon className={`h-4 w-4 mb-1 ${isSelected ? 'text-indigo-400' : 'text-slate-500'}`} />
-                      <span className="truncate w-full text-center">{cat}</span>
+                      <Icon className={`h-4 w-4 ${isSelected ? 'text-primary' : 'text-ink-small'}`} />
+                      <span>{cat}</span>
                     </button>
                   )
                 })}
               </div>
-
               {errors.category && (
-                <p className="mt-1.5 text-xs font-semibold text-rose-400">{errors.category}</p>
+                <p className="mt-1.5 text-caption font-normal text-lost-text">{errors.category}</p>
               )}
             </div>
 
-            {/* Section 4: Description */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  Detailed Description <span className="text-rose-400">*</span>
-                </label>
-                <span className="text-xs text-slate-500 font-medium">{values.description.length}/1000</span>
-              </div>
-              <textarea
-                value={values.description}
-                onChange={(e) => updateField('description', e.target.value)}
-                disabled={busy}
-                rows={4}
-                maxLength={1000}
-                placeholder="Include color, brand, stickers, serial details, scratches, contents, or distinguishing features..."
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-all leading-relaxed font-medium bg-[#0c101a] ${
-                  errors.description
-                    ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                    : 'border-slate-800 focus:border-indigo-500 focus:ring-indigo-500/20'
-                }`}
-              />
-              {errors.description && (
-                <p className="mt-1.5 text-xs font-semibold text-rose-400">{errors.description}</p>
-              )}
-            </div>
-
-            {/* Section 5: Location & Date Grid */}
-            <div className="grid gap-5 sm:grid-cols-2">
-              {/* Location */}
+            {/* Location & Date Side-by-Side */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-indigo-400" />
-                    {isLost ? 'Last Seen Location' : 'Found Location'} <span className="text-rose-400">*</span>
-                  </label>
-                </div>
+                <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-primary" />
+                  {isLost ? 'Last Seen Location' : 'Found Location'}{' '}
+                  <span className="text-lost-text">*</span>
+                </label>
                 <input
                   type="text"
                   value={values.location}
                   onChange={(e) => updateField('location', e.target.value)}
                   disabled={busy}
-                  placeholder="e.g. Science Library, 2nd Floor, Room 204"
+                  placeholder="e.g. Library 2nd Floor"
                   maxLength={200}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-all font-medium bg-[#0c101a] ${
+                  className={`w-full min-h-[44px] rounded-[10px] border px-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:outline-none focus:ring-2 transition-all bg-surface ${
                     errors.location
-                      ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-indigo-500/20'
+                      ? 'border-lost-text focus:border-lost-text focus:ring-rose-500/20'
+                      : 'border-line focus:border-primary focus:ring-primary/20'
                   }`}
                 />
                 {errors.location && (
-                  <p className="mt-1.5 text-xs font-semibold text-rose-400">{errors.location}</p>
+                  <p className="mt-1 text-caption font-normal text-lost-text">{errors.location}</p>
                 )}
               </div>
 
-              {/* Date */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-indigo-400" />
-                    Date {isLost ? 'Lost' : 'Found'} <span className="text-rose-400">*</span>
-                  </label>
-                </div>
+                <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-primary" />
+                  Date {isLost ? 'Lost' : 'Found'} <span className="text-lost-text">*</span>
+                </label>
                 <input
                   type="date"
                   value={values.date_reported}
                   max={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => updateField('date_reported', e.target.value)}
                   disabled={busy}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 transition-all font-medium bg-[#0c101a] ${
+                  className={`w-full min-h-[44px] rounded-[10px] border px-3.5 py-2.5 text-ui-body font-medium text-ink-heading focus:outline-none focus:ring-2 transition-all bg-surface ${
                     errors.date_reported
-                      ? 'border-rose-500/50 focus:border-rose-500 focus:ring-rose-500/20'
-                      : 'border-slate-800 focus:border-indigo-500 focus:ring-indigo-500/20'
+                      ? 'border-lost-text focus:border-lost-text focus:ring-rose-500/20'
+                      : 'border-line focus:border-primary focus:ring-primary/20'
                   }`}
                 />
                 {errors.date_reported && (
-                  <p className="mt-1.5 text-xs font-semibold text-rose-400">{errors.date_reported}</p>
+                  <p className="mt-1 text-caption font-normal text-lost-text">{errors.date_reported}</p>
                 )}
               </div>
             </div>
 
-            {/* Submit Button */}
-            <div className="pt-3 border-t border-slate-800/80">
+            {/* Description */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-badge font-semibold text-ink-heading uppercase tracking-wider">
+                  Description <span className="text-lost-text">*</span>
+                </label>
+                <span className="text-badge font-semibold text-ink-small">{values.description.length}/1000</span>
+              </div>
+              <textarea
+                value={values.description}
+                onChange={(e) => updateField('description', e.target.value)}
+                disabled={busy}
+                rows={3}
+                maxLength={1000}
+                placeholder="Include color, brand, scratches, contents, or identifying features..."
+                className={`w-full rounded-[10px] border px-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:outline-none focus:ring-2 transition-all leading-relaxed bg-surface ${
+                  errors.description
+                    ? 'border-lost-text focus:border-lost-text focus:ring-rose-500/20'
+                    : 'border-line focus:border-primary focus:ring-primary/20'
+                }`}
+              />
+              {errors.description && (
+                <p className="mt-1 text-caption font-normal text-lost-text">{errors.description}</p>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-line">
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                disabled={busy}
+                onClick={resetForm}
+              >
+                Clear
+              </Button>
               <Button
                 type="submit"
-                size="lg"
+                variant={isLost ? 'primary' : 'found'}
+                size="md"
                 loading={busy}
-                className="w-full shadow-lg shadow-indigo-600/25"
-                icon={
-                  !busy ? (
-                    <Sparkles className="h-5 w-5" />
-                  ) : undefined
-                }
+                className="flex-1 sm:flex-none sm:min-w-[220px]"
+                icon={!busy ? <Sparkles className="h-4 w-4" /> : undefined}
               >
                 {stage === 'uploading'
-                  ? 'Uploading Image to Secure Storage...'
+                  ? 'Uploading Photo...'
                   : stage === 'saving'
-                    ? 'Saving Report...'
-                    : `Submit ${isLost ? 'Lost Item' : 'Found Item'} Report`}
+                    ? 'Saving & Running AI Match...'
+                    : `Submit ${isLost ? 'Lost' : 'Found'} Report`}
               </Button>
-
-              <p className="mt-3 text-center text-xs text-slate-400 flex items-center justify-center gap-1.5 font-medium">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Your report will be authenticated with your profile and available immediately.
-              </p>
             </div>
-          </form>
-        </Card>
+          </Card>
+        </form>
       </div>
     </AppLayout>
   )

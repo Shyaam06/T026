@@ -45,9 +45,11 @@ class ItemCreate(ItemBase):
 class Item(ItemBase):
     id: str
     user_id: str
+    reporter_name: str | None = None
     report_type: ReportType
     image_url: str | None = None
     status: ItemStatus
+    is_hidden: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -8,6 +8,7 @@ class Profile(BaseModel):
     full_name: str
     email: EmailStr
     phone: str | None = None
+    is_blocked: bool = False
     created_at: datetime
 
 

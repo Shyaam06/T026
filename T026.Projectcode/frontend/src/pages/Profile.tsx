@@ -35,12 +35,12 @@ export default function Profile() {
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
-  // Profile Edit State
   const [isEditing, setIsEditing] = useState(false)
   const [fullNameInput, setFullNameInput] = useState('')
   const [phoneInput, setPhoneInput] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -73,7 +73,12 @@ export default function Profile() {
   }, [])
 
   function handleStartEditing() {
-    setFullNameInput(profile?.full_name || user?.user_metadata?.full_name || '')
+    setFullNameInput(
+      profile?.full_name ||
+        (user?.user_metadata?.full_name as string | undefined) ||
+        (user?.user_metadata?.name as string | undefined) ||
+        ''
+    )
     setPhoneInput(profile?.phone || '')
     setEditError(null)
     setIsEditing(true)
@@ -109,103 +114,101 @@ export default function Profile() {
     }
   }
 
-  async function handleSignOut() {
+  async function confirmSignOut() {
     await signOut()
     navigate('/login')
   }
 
-  const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : 'U'
   const userName =
     profile?.full_name ||
-    user?.user_metadata?.full_name ||
+    (user?.user_metadata?.full_name as string | undefined) ||
+    (user?.user_metadata?.name as string | undefined) ||
     (user?.email ? user.email.split('@')[0] : 'Member')
+  const userInitial = (userName || user?.email || 'U').charAt(0).toUpperCase()
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-4xl space-y-8 pb-12">
+      <div className="w-full space-y-8 pb-12">
         {/* Header */}
-        <div className="border-b border-slate-800/80 pb-6">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">
+        <div className="border-b border-line pb-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-badge font-semibold uppercase tracking-wider text-primary">
               Account Management
             </span>
-            <span className="h-1 w-1 rounded-full bg-slate-700" />
-            <span className="text-xs font-medium text-slate-400">Security &amp; Preferences</span>
+            <span className="text-ink-small">•</span>
+            <span className="text-caption font-normal text-ink-small">Security &amp; Preferences</span>
           </div>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          <h1 className="mt-1 text-page-title font-bold tracking-tight text-ink-heading leading-tight">
             User Profile
           </h1>
-          <p className="mt-1 text-sm text-slate-400 font-medium">
+          <p className="mt-1 text-ui-body font-medium text-ink-small">
             View your authenticated identity, security credentials, and activity metrics.
           </p>
         </div>
 
         {/* Success Banner */}
         {successMsg && (
-          <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 p-4 text-sm text-emerald-300 shadow-xs animate-in fade-in duration-200">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" />
+          <div className="flex items-start gap-3 rounded-[16px] border border-found-border bg-found-bg p-4 text-ui-body text-found-text">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-found-text mt-0.5" />
             <div>
-              <p className="font-bold">Success</p>
-              <p className="text-xs text-emerald-300 mt-0.5">{successMsg}</p>
+              <p className="font-semibold">Success</p>
+              <p className="text-caption font-normal text-found-text mt-0.5">{successMsg}</p>
             </div>
           </div>
         )}
 
         {/* Global Error Banner */}
         {error && (
-          <div className="flex items-start gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-4 text-sm text-rose-300 shadow-xs">
-            <AlertCircle className="h-5 w-5 shrink-0 text-rose-400 mt-0.5" />
+          <div className="flex items-start gap-3 rounded-[16px] border border-lost-border bg-lost-bg p-4 text-ui-body text-lost-text">
+            <AlertCircle className="h-5 w-5 shrink-0 text-lost-text mt-0.5" />
             <div>
-              <p className="font-bold">Unable to load complete profile data</p>
-              <p className="text-xs text-rose-300 mt-0.5">{error}</p>
+              <p className="font-semibold">Unable to load complete profile data</p>
+              <p className="text-caption font-normal text-lost-text mt-0.5">{error}</p>
             </div>
           </div>
         )}
 
         {/* Profile Card Showcase */}
-        <Card className="p-6 sm:p-8 overflow-hidden relative shadow-[0_4px_24px_rgba(0,0,0,0.4)] border-slate-800/90 bg-[#121622]">
+        <Card>
           <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-            {/* Avatar */}
-            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-2xl font-extrabold text-white shadow-lg shadow-indigo-600/30 ring-4 ring-slate-800">
+            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-[16px] bg-primary text-page-title font-bold text-white ring-4 ring-primary-light">
               {userInitial}
-              <span className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-emerald-500 ring-2 ring-[#121622]" />
+              <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-found-text ring-2 ring-surface" />
             </div>
 
-            {/* Main Info */}
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-xl font-black text-white">{userName}</h2>
+                <h2 className="text-section-title font-semibold text-ink-heading">{userName}</h2>
                 <Badge variant="success" size="sm" dot>
                   Verified User
                 </Badge>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-400 flex items-center gap-1.5 font-medium">
-                <Mail className="h-3.5 w-3.5 text-slate-500" />
+              <p className="text-ui-body font-medium text-ink-small flex items-center gap-2 break-all">
+                <Mail className="h-4 w-4 text-ink-small shrink-0" />
                 {user?.email}
               </p>
 
-              <div className="pt-2 flex flex-wrap items-center gap-4 text-xs text-slate-400 font-medium">
-                <span className="flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <div className="pt-1 flex flex-wrap items-center gap-3 text-caption font-normal text-ink-small">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-found-text" />
                   Supabase RLS Protected
                 </span>
                 <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="h-4 w-4 text-ink-small" />
                   Joined {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'Recently'}
                 </span>
               </div>
             </div>
 
-            {/* Logout Action */}
             <div className="shrink-0">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleSignOut}
-                className="text-rose-400 hover:bg-rose-950/40 hover:border-rose-500/40"
-                icon={<LogOut className="h-4 w-4 text-rose-400" />}
+                onClick={() => setSignOutConfirmOpen(true)}
+                className="text-lost-text border-lost-border hover:bg-lost-bg"
+                icon={<LogOut className="h-4 w-4 text-lost-text" />}
               >
                 Sign Out
               </Button>
@@ -215,64 +218,63 @@ export default function Profile() {
 
         {/* Activity Summary Grid */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3.5">
+          <h2 className="text-section-title font-semibold text-ink-heading mb-4">
             Activity Summary
-          </h3>
+          </h2>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card className="p-5 shadow-2xs border-slate-800/90 bg-[#121622]">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Card>
+              <div className="flex items-center justify-between text-caption font-normal text-ink-small">
                 <span>Lost Reports</span>
-                <Search className="h-4 w-4 text-rose-400" />
+                <Search className="h-4 w-4 text-lost-text" />
               </div>
-              <p className="mt-2 text-2xl font-black text-white">
-                {loading ? <Skeleton className="h-7 w-12" /> : stats?.total_lost ?? 0}
+              <p className="mt-2 text-card-num font-bold text-ink-heading tabular-nums">
+                {loading ? <Skeleton className="h-9 w-12" /> : stats?.total_lost ?? 0}
               </p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">Belongings being tracked</p>
+              <p className="text-caption font-normal text-ink-small mt-1">Belongings being tracked</p>
             </Card>
 
-            <Card className="p-5 shadow-2xs border-slate-800/90 bg-[#121622]">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <Card>
+              <div className="flex items-center justify-between text-caption font-normal text-ink-small">
                 <span>Found Reports</span>
-                <PackageSearch className="h-4 w-4 text-emerald-400" />
+                <PackageSearch className="h-4 w-4 text-found-text" />
               </div>
-              <p className="mt-2 text-2xl font-black text-white">
-                {loading ? <Skeleton className="h-7 w-12" /> : stats?.total_found ?? 0}
+              <p className="mt-2 text-card-num font-bold text-ink-heading tabular-nums">
+                {loading ? <Skeleton className="h-9 w-12" /> : stats?.total_found ?? 0}
               </p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">Items turned in for recovery</p>
+              <p className="text-caption font-normal text-ink-small mt-1">Items turned in for recovery</p>
             </Card>
 
-            <Card className="p-5 shadow-2xs border-slate-800/90 bg-[#121622]">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <Card>
+              <div className="flex items-center justify-between text-caption font-normal text-ink-small">
                 <span>Recovered Items</span>
-                <CheckCircle className="h-4 w-4 text-cyan-400" />
+                <CheckCircle className="h-4 w-4 text-recovered-text" />
               </div>
-              <p className="mt-2 text-2xl font-black text-white">
-                {loading ? <Skeleton className="h-7 w-12" /> : stats?.recovered_items ?? 0}
+              <p className="mt-2 text-card-num font-bold text-ink-heading tabular-nums">
+                {loading ? <Skeleton className="h-9 w-12" /> : stats?.recovered_items ?? 0}
               </p>
-              <p className="text-xs text-slate-400 mt-1 font-medium">Successfully returned</p>
+              <p className="text-caption font-normal text-ink-small mt-1">Successfully returned</p>
             </Card>
           </div>
         </div>
 
         {/* Account Details & Security Cards */}
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {/* Editable Contact Details */}
-          <Card className="p-6 border-slate-800/90 bg-[#121622] flex flex-col justify-between">
+          <Card className="flex flex-col justify-between min-w-0">
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <User className="h-4 w-4 text-indigo-400" />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="text-section-title font-semibold text-ink-heading flex items-center gap-2">
+                  <User className="h-5 w-5 text-primary" />
                   Profile Details
-                </h3>
+                </h2>
 
                 {!isEditing && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={handleStartEditing}
-                    className="text-xs text-indigo-400 hover:border-indigo-500/40 hover:bg-indigo-950/40"
-                    icon={<Edit3 className="h-3.5 w-3.5 text-indigo-400" />}
+                    icon={<Edit3 className="h-4 w-4 text-primary" />}
                   >
                     Edit Profile
                   </Button>
@@ -280,28 +282,30 @@ export default function Profile() {
               </div>
 
               {editError && (
-                <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-950/40 p-2.5 text-xs text-rose-300 border border-rose-500/30">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-lost-bg p-3 text-caption font-normal text-lost-text border border-lost-border">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-lost-text" />
                   <span>{editError}</span>
                 </div>
               )}
 
               {isEditing ? (
-                <form onSubmit={handleSaveProfile} className="space-y-3.5 text-xs">
+                <form onSubmit={handleSaveProfile} className="space-y-4">
                   <div>
-                    <label className="font-bold text-slate-300 block mb-1">Full Name</label>
+                    <label className="text-caption font-normal font-semibold text-ink-heading block mb-1.5">
+                      Full Name
+                    </label>
                     <input
                       type="text"
                       value={fullNameInput}
                       onChange={(e) => setFullNameInput(e.target.value)}
                       placeholder="Your full name"
-                      className="w-full rounded-xl border border-slate-800 bg-[#0c101a] p-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                      className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-300 block mb-1">
+                    <label className="text-caption font-normal font-semibold text-ink-heading block mb-1.5">
                       Phone Number (Optional)
                     </label>
                     <input
@@ -309,23 +313,23 @@ export default function Profile() {
                       value={phoneInput}
                       onChange={(e) => setPhoneInput(e.target.value)}
                       placeholder="e.g. +1 555-0199"
-                      className="w-full rounded-xl border border-slate-800 bg-[#0c101a] p-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                      className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface px-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-400 block mb-1">
+                    <label className="text-caption font-normal text-ink-small block mb-1.5">
                       Email Address (Auth Protected)
                     </label>
                     <input
                       type="email"
                       value={user?.email || ''}
                       disabled
-                      className="w-full rounded-xl border border-slate-800 bg-[#0c101a]/60 p-2.5 text-xs text-slate-400 font-medium cursor-not-allowed opacity-80"
+                      className="w-full min-h-[44px] rounded-[10px] border border-line bg-page px-3.5 py-2.5 text-ui-body font-medium text-ink-small cursor-not-allowed"
                     />
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-line">
                     <Button
                       type="button"
                       variant="ghost"
@@ -342,7 +346,7 @@ export default function Profile() {
                       disabled={savingProfile}
                       icon={
                         savingProfile ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-4 w-4 animate-spin" />
                         ) : undefined
                       }
                     >
@@ -351,30 +355,30 @@ export default function Profile() {
                   </div>
                 </form>
               ) : (
-                <div className="space-y-3.5 text-xs">
+                <div className="space-y-4">
                   <div>
-                    <span className="font-bold text-slate-400 block mb-0.5">Full Name</span>
-                    <p className="text-slate-200 font-semibold text-sm">{userName}</p>
+                    <span className="text-caption font-normal text-ink-small block mb-0.5">Full Name</span>
+                    <p className="text-item-name font-semibold text-ink-heading">{userName}</p>
                   </div>
 
                   <div>
-                    <span className="font-bold text-slate-400 block mb-0.5 flex items-center gap-1">
-                      <Phone className="h-3 w-3 text-slate-500" />
+                    <span className="text-caption font-normal text-ink-small flex items-center gap-1.5 mb-0.5">
+                      <Phone className="h-3.5 w-3.5 text-ink-small" />
                       Phone Number
                     </span>
-                    <p className="text-slate-200 font-semibold text-sm">
-                      {profile?.phone || <span className="text-slate-500 font-normal">Not provided</span>}
+                    <p className="text-item-name font-semibold text-ink-heading">
+                      {profile?.phone || <span className="text-ink-small font-normal">Not provided</span>}
                     </p>
                   </div>
 
                   <div>
-                    <span className="font-bold text-slate-400 block mb-0.5">Email Address</span>
-                    <p className="text-slate-200 font-semibold text-sm">{user?.email}</p>
+                    <span className="text-caption font-normal text-ink-small block mb-0.5">Email Address</span>
+                    <p className="text-item-name font-semibold text-ink-heading break-all">{user?.email}</p>
                   </div>
 
                   <div>
-                    <span className="font-bold text-slate-400 block mb-0.5">User UUID</span>
-                    <p className="font-mono text-slate-300 bg-[#0c101a] p-2 rounded-xl border border-slate-800 truncate">
+                    <span className="text-caption font-normal text-ink-small block mb-1">User UUID</span>
+                    <p className="font-mono text-caption font-normal text-ink-body bg-page p-2.5 rounded-[10px] border border-line truncate">
                       {user?.id}
                     </p>
                   </div>
@@ -384,37 +388,37 @@ export default function Profile() {
           </Card>
 
           {/* Security & Authentication */}
-          <Card className="p-6 border-slate-800/90 bg-[#121622]">
-            <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2">
-              <Shield className="h-4 w-4 text-indigo-400" />
+          <Card className="min-w-0">
+            <h2 className="text-section-title font-semibold text-ink-heading mb-4 flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" />
               Security &amp; Encryption
-            </h3>
+            </h2>
 
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#0c101a] border border-slate-800">
-                <div>
-                  <p className="font-bold text-white">Token Verification</p>
-                  <p className="text-slate-400 text-[11px] font-medium">Supabase Auth JWKS / ES256</p>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-[10px] bg-page border border-line">
+                <div className="min-w-0">
+                  <p className="text-ui-body font-medium text-ink-heading">Token Verification</p>
+                  <p className="text-caption font-normal text-ink-small">Supabase Auth JWKS / ES256</p>
                 </div>
                 <Badge variant="success" size="sm">
                   Active
                 </Badge>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#0c101a] border border-slate-800">
-                <div>
-                  <p className="font-bold text-white">Storage Protection</p>
-                  <p className="text-slate-400 text-[11px] font-medium">RLS item-images bucket</p>
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-[10px] bg-page border border-line">
+                <div className="min-w-0">
+                  <p className="text-ui-body font-medium text-ink-heading">Storage Protection</p>
+                  <p className="text-caption font-normal text-ink-small">RLS item-images bucket</p>
                 </div>
                 <Badge variant="success" size="sm">
                   Enforced
                 </Badge>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-[#0c101a] border border-slate-800">
-                <div>
-                  <p className="font-bold text-white">API Connection</p>
-                  <p className="text-slate-400 text-[11px] font-medium">Bearer Token Auth</p>
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-[10px] bg-page border border-line">
+                <div className="min-w-0">
+                  <p className="text-ui-body font-medium text-ink-heading">API Connection</p>
+                  <p className="text-caption font-normal text-ink-small">Bearer Token Auth</p>
                 </div>
                 <Badge variant="success" size="sm">
                   Healthy
@@ -423,6 +427,47 @@ export default function Profile() {
             </div>
           </Card>
         </div>
+
+        {/* Sign Out Confirmation Modal */}
+        {signOutConfirmOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="w-full max-w-sm rounded-[16px] border border-line bg-surface p-6 shadow-xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-lost-bg border border-lost-border text-lost-text">
+                  <LogOut className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-section-title font-semibold text-ink-heading">Sign out?</h2>
+                  <p className="text-caption font-normal text-ink-small mt-0.5">
+                    Are you sure you want to sign out of your account?
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-2.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSignOutConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={confirmSignOut}
+                  icon={<LogOut className="h-4 w-4" />}
+                >
+                  Yes, Sign Out
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   )

@@ -28,6 +28,32 @@ async def get_my_profile(current_user: CurrentUser = Depends(get_current_user)) 
         .execute()
     )
     if not result or not result.data:
+        # Auto-provision profile row for first-time OAuth (e.g. Google SSO) users
+        # if the Supabase DB trigger hasn't populated public.profiles yet.
+        if current_user.email:
+            fallback_name = (
+                current_user.full_name
+                or current_user.email.split("@")[0]
+                or "User"
+            )
+            try:
+                upsert_res = (
+                    supabase.table("profiles")
+                    .upsert(
+                        {
+                            "id": current_user.id,
+                            "full_name": fallback_name,
+                            "email": current_user.email,
+                        },
+                        on_conflict="id",
+                    )
+                    .execute()
+                )
+                if upsert_res.data:
+                    return Profile(**upsert_res.data[0])
+            except Exception:
+                pass
+
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Profile not found. It should be created automatically on sign-up.",

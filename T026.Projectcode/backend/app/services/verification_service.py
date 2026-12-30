@@ -9,6 +9,7 @@ import uuid
 from fastapi import HTTPException
 from fastapi import status as http_status
 
+from app.core.security import ensure_user_not_blocked, touch_user_last_active
 from app.database.connection import get_supabase_admin_client
 from app.models.claim import Claim, ClaimCreate, ClaimStatus
 
@@ -25,6 +26,8 @@ def _parse_uuid_or_404(raw_id: str, entity_name: str = "Item") -> str:
 
 def create_claim(claim_in: ClaimCreate, claimant_id: str) -> Claim:
     """Create a new ownership verification claim for an item."""
+    ensure_user_not_blocked(claimant_id)
+    touch_user_last_active(claimant_id)
     valid_item_id = _parse_uuid_or_404(claim_in.item_id, "Item")
     supabase = get_supabase_admin_client()
 
@@ -50,6 +53,11 @@ def create_claim(claim_in: ClaimCreate, claimant_id: str) -> Claim:
         )
 
     item = item_res.data
+    if item.get("is_hidden"):
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Item not found.",
+        )
 
     if not claim_in.verification_details or not claim_in.verification_details.strip():
         raise HTTPException(
@@ -174,11 +182,17 @@ def get_item_claims(item_id: str, user_id: str) -> list[Claim]:
     return results
 
 
-def approve_claim(claim_id: str, user_id: str) -> Claim:
-    """Approve a claim.
+def _apply_claim_decision(
+    claim_id: str,
+    actor_id: str,
+    new_status: ClaimStatus,
+    *,
+    is_admin: bool = False,
+) -> tuple[Claim, dict]:
+    """Shared decision helper used by both item owners and admins.
 
-    Validates that the caller is the reporter of the claimed item.
-    Updates claim status to APPROVED, sets reviewed_at, and marks the item as RECOVERED.
+    Returns (updated_claim, item_dict). Enforces ownership for normal callers,
+    and ensures an admin cannot decide a claim they submitted or reported.
     """
     valid_claim_id = _parse_uuid_or_404(claim_id, "Claim")
     supabase = get_supabase_admin_client()
@@ -227,45 +241,69 @@ def approve_claim(claim_id: str, user_id: str) -> Claim:
         )
 
     item = item_res.data
-    if item["user_id"] != user_id:
-        raise HTTPException(
-            status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You can only approve claims for items you reported.",
-        )
+    if is_admin:
+        if claim_data["claimant_id"] == actor_id or item["user_id"] == actor_id:
+            raise HTTPException(
+                status_code=http_status.HTTP_403_FORBIDDEN,
+                detail="Administrators cannot decide a claim they are part of.",
+            )
+    else:
+        if item["user_id"] != actor_id:
+            verb = "approve" if new_status == ClaimStatus.APPROVED else "reject"
+            raise HTTPException(
+                status_code=http_status.HTTP_403_FORBIDDEN,
+                detail=f"You can only {verb} claims for items you reported.",
+            )
 
     now_iso = datetime.now(timezone.utc).isoformat()
 
     try:
-        # Update claim to APPROVED
         supabase.table("claims").update(
-            {"status": "APPROVED", "reviewed_at": now_iso}
+            {"status": new_status.value, "reviewed_at": now_iso}
         ).eq("id", valid_claim_id).execute()
 
-        # Update item status to RECOVERED
-        supabase.table("items").update(
-            {"status": "RECOVERED"}
-        ).eq("id", item_id).execute()
+        if new_status == ClaimStatus.APPROVED:
+            supabase.table("items").update(
+                {"status": "RECOVERED"}
+            ).eq("id", item_id).execute()
     except Exception as exc:
+        verb = "approve" if new_status == ClaimStatus.APPROVED else "reject"
         raise HTTPException(
             status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to approve claim.",
+            detail=f"Failed to {verb} claim.",
         ) from exc
 
-    # Notify claimant
+    # Notify claimant using existing notification structure
     try:
+        if new_status == ClaimStatus.APPROVED:
+            title = "Claim Approved!"
+            message = f"Your claim for '{item['item_name']}' was approved. Item is marked as recovered."
+        else:
+            title = "Claim Update"
+            message = f"Your claim for '{item['item_name']}' was declined."
         supabase.table("notifications").insert(
             {
                 "user_id": claim_data["claimant_id"],
-                "title": "Claim Approved!",
-                "message": f"Your claim for '{item['item_name']}' was approved. Item is marked as recovered.",
+                "title": title,
+                "message": message,
             }
         ).execute()
     except Exception:
         pass
 
-    claim_data["status"] = ClaimStatus.APPROVED
+    claim_data["status"] = new_status
     claim_data["reviewed_at"] = now_iso
-    return Claim(**claim_data)
+    return Claim(**claim_data), item
+
+
+def approve_claim(claim_id: str, user_id: str) -> Claim:
+    """Approve a claim.
+
+    Validates that the caller is the reporter of the claimed item.
+    Updates claim status to APPROVED, sets reviewed_at, and marks the item as RECOVERED.
+    """
+    claim, _ = _apply_claim_decision(claim_id, user_id, ClaimStatus.APPROVED, is_admin=False)
+    return claim
 
 
 def reject_claim(claim_id: str, user_id: str) -> Claim:
@@ -274,84 +312,10 @@ def reject_claim(claim_id: str, user_id: str) -> Claim:
     Validates that the caller is the reporter of the claimed item.
     Updates claim status to REJECTED and sets reviewed_at. Item status is unchanged.
     """
-    valid_claim_id = _parse_uuid_or_404(claim_id, "Claim")
-    supabase = get_supabase_admin_client()
+    claim, _ = _apply_claim_decision(claim_id, user_id, ClaimStatus.REJECTED, is_admin=False)
+    return claim
 
-    try:
-        claim_res = (
-            supabase.table("claims")
-            .select("*")
-            .eq("id", valid_claim_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="Could not load claim.",
-        ) from exc
 
-    if not claim_res or not claim_res.data:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Claim not found.",
-        )
-
-    claim_data = claim_res.data
-    item_id = claim_data["item_id"]
-
-    try:
-        item_res = (
-            supabase.table("items")
-            .select("*")
-            .eq("id", item_id)
-            .maybe_single()
-            .execute()
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="Could not load item.",
-        ) from exc
-
-    if not item_res or not item_res.data:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Item not found.",
-        )
-
-    item = item_res.data
-    if item["user_id"] != user_id:
-        raise HTTPException(
-            status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You can only reject claims for items you reported.",
-        )
-
-    now_iso = datetime.now(timezone.utc).isoformat()
-
-    try:
-        # Update claim to REJECTED
-        supabase.table("claims").update(
-            {"status": "REJECTED", "reviewed_at": now_iso}
-        ).eq("id", valid_claim_id).execute()
-    except Exception as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to reject claim.",
-        ) from exc
-
-    # Notify claimant
-    try:
-        supabase.table("notifications").insert(
-            {
-                "user_id": claim_data["claimant_id"],
-                "title": "Claim Update",
-                "message": f"Your claim for '{item['item_name']}' was declined by the reporter.",
-            }
-        ).execute()
-    except Exception:
-        pass
-
-    claim_data["status"] = ClaimStatus.REJECTED
-    claim_data["reviewed_at"] = now_iso
-    return Claim(**claim_data)
+def admin_decide_claim(claim_id: str, admin_id: str, new_status: ClaimStatus) -> tuple[Claim, dict]:
+    """Admin claim review reusing the shared claim/item/notification workflow."""
+    return _apply_claim_decision(claim_id, admin_id, new_status, is_admin=True)

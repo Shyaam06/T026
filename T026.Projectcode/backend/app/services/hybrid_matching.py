@@ -164,25 +164,26 @@ def find_and_store_matches(item_id: str) -> list[dict[str, Any]]:
         return []
 
     item = item_res.data
-    if item.get("status") != "ACTIVE":
+    if item.get("status") != "ACTIVE" or item.get("is_hidden"):
         return []
 
     target_type = "FOUND" if item["report_type"] == "LOST" else "LOST"
 
-    # 2. Fetch all ACTIVE candidates of the opposite report_type
+    # 2. Fetch all ACTIVE, non-hidden candidates of the opposite report_type
     try:
         candidates_res = (
             supabase.table("items")
             .select("*")
             .eq("report_type", target_type)
             .eq("status", "ACTIVE")
+            .eq("is_hidden", False)
             .execute()
         )
     except Exception as exc:
         logger.error("Failed to fetch active candidates for item %s: %s", item_id, exc)
         return []
 
-    candidates = candidates_res.data or []
+    candidates = [c for c in (candidates_res.data or []) if not c.get("is_hidden")]
     if not candidates:
         logger.info("No active %s candidates found for comparison against item %s", target_type, item_id)
         return []

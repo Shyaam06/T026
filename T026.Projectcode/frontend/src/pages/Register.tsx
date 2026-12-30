@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Sparkles,
@@ -15,10 +15,18 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 
 export default function Register() {
-  const { signUp } = useAuth()
+  const { signUp, signInWithGoogle, user, loading: authLoading, isAdmin, roleLoading } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!authLoading && !roleLoading && user) {
+      navigate(isAdmin ? '/admin' : '/dashboard', { replace: true })
+    }
+  }, [authLoading, roleLoading, user, isAdmin, navigate])
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,6 +35,17 @@ export default function Register() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  async function handleGoogleSignUp() {
+    setError(null)
+    setGoogleLoading(true)
+    const { error: oauthError } = await signInWithGoogle()
+    if (oauthError) {
+      setError(oauthError)
+      setGoogleLoading(false)
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -36,10 +55,12 @@ export default function Register() {
       setError('Please fill in all required fields.')
       return
     }
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters long.')
       return
     }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -55,153 +76,234 @@ export default function Register() {
     }
 
     setSuccess(true)
-    setTimeout(() => navigate('/login'), 1500)
   }
 
   return (
-    <div className="min-h-screen bg-[#090b10] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden font-sans selection:bg-indigo-900 selection:text-white">
-      {/* Background ambient glow */}
-      <div className="absolute inset-0 -z-10 flex items-center justify-center">
-        <div className="h-[400px] w-[500px] rounded-full bg-indigo-600/15 blur-3xl" />
-        <div className="h-[300px] w-[400px] rounded-full bg-purple-600/15 blur-3xl" />
-      </div>
-
-      <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
-        {/* Brand Logo Header */}
+    <div className="min-h-screen w-full bg-page font-sans selection:bg-primary selection:text-white grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Brand Panel */}
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between bg-obsidian text-white p-10 xl:p-14 border-r border-slate-800">
         <Link
           to="/"
-          className="flex items-center justify-center gap-2.5 font-bold text-white tracking-tight mb-8"
+          className="inline-flex items-center gap-3 w-fit rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-lg shadow-indigo-600/30 border border-indigo-400/20">
+          <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-primary text-white">
             <Sparkles className="h-6 w-6" />
           </span>
-          <span className="text-xl font-bold leading-none text-white">
-            Lost&amp;Found <span className="text-indigo-400">AI</span>
+          <span className="text-section-title font-semibold tracking-tight text-white">
+            Lost&amp;Found <span className="text-indigo-300">AI</span>
           </span>
         </Link>
 
-        {/* Card */}
-        <Card className="p-8 shadow-[0_8px_30px_rgba(0,0,0,0.6)] border-slate-800/90 bg-[#121622] backdrop-blur-xs">
-          <div>
-            <h1 className="text-xl font-black text-white tracking-tight">Create your account</h1>
-            <p className="mt-1 text-xs text-slate-400 font-medium">
-              Join Lost&amp;Found AI to start reporting and tracking items.
-            </p>
+        <div className="max-w-xl space-y-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-obsidian-card px-3.5 py-1 text-badge font-semibold text-indigo-200">
+            Create Your Account
+          </span>
+          <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-white leading-[1.15]">
+            Join the Lost&amp;Found AI community in seconds.
+          </h1>
+          <p className="text-ui-body font-normal text-slate-300 leading-relaxed">
+            Upload photos of lost or found belongings, receive instant AI match alerts, and confirm
+            ownership safely.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <div className="rounded-[12px] border border-white/10 bg-obsidian-card p-4">
+              <CheckCircle2 className="h-5 w-5 text-emerald-400 mb-2" />
+              <p className="text-caption font-semibold text-white">Quick Reports</p>
+              <p className="text-badge font-normal text-slate-300 mt-0.5">
+                Upload Lost or Found photos
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-white/10 bg-obsidian-card p-4">
+              <CheckCircle2 className="h-5 w-5 text-indigo-300 mb-2" />
+              <p className="text-caption font-semibold text-white">AI Match Alerts</p>
+              <p className="text-badge font-normal text-slate-300 mt-0.5">
+                Automatic candidate notifications
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-white/10 bg-obsidian-card p-4">
+              <CheckCircle2 className="h-5 w-5 text-cyan-300 mb-2" />
+              <p className="text-caption font-semibold text-white">Safe Return</p>
+              <p className="text-badge font-normal text-slate-300 mt-0.5">
+                Proof checked before recovery
+              </p>
+            </div>
           </div>
+        </div>
 
-          {error && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-950/40 p-3 text-xs text-rose-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-              <span>{error}</span>
-            </div>
-          )}
+        <div className="flex items-center gap-2 text-caption font-normal text-slate-300">
+          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+          <span>Protected by Supabase Auth &amp; Row Level Security</span>
+        </div>
+      </div>
 
-          {success && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-950/40 p-3 text-xs text-emerald-300">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <span>Account created successfully! Redirecting to login…</span>
-            </div>
-          )}
+      {/* Right Sign-Up Form Panel */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-5 py-8 sm:px-10 lg:px-12 bg-surface">
+        <div className="w-full max-w-md mx-auto">
+          <Link
+            to="/"
+            className="flex lg:hidden items-center justify-center gap-2.5 font-bold text-ink-heading tracking-tight mb-6 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-primary text-white">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <span className="text-section-title font-semibold leading-none text-ink-heading">
+              Lost&amp;Found <span className="text-primary">AI</span>
+            </span>
+          </Link>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Full Name</label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Jane Doe"
-                  autoComplete="name"
-                  required
-                  className="w-full rounded-xl border border-slate-800 bg-[#0c101a] pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium"
-                />
+          {success ? (
+            <Card className="text-center py-6 space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-found-bg border border-found-border text-found-text">
+                <CheckCircle2 className="h-6 w-6" />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Email address</label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  autoComplete="email"
-                  required
-                  className="w-full rounded-xl border border-slate-800 bg-[#0c101a] pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  autoComplete="new-password"
-                  required
-                  className="w-full rounded-xl border border-slate-800 bg-[#0c101a] pl-10 pr-10 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-200 transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Confirm Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
-                  autoComplete="new-password"
-                  required
-                  className="w-full rounded-xl border border-slate-800 bg-[#0c101a] pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <Button
-                type="submit"
-                size="lg"
-                loading={loading}
-                className="w-full shadow-lg shadow-indigo-600/25"
-                icon={<ArrowRight className="h-4 w-4" />}
-              >
-                Create Account
+              <h2 className="text-section-title font-semibold text-ink-heading">Account Created</h2>
+              <p className="text-caption font-normal text-ink-small leading-relaxed">
+                Check your email for a confirmation link if required, or sign in right away.
+              </p>
+              <Button size="lg" className="w-full" onClick={() => navigate('/login')}>
+                Continue to Sign In
               </Button>
-            </div>
-          </form>
+            </Card>
+          ) : (
+            <>
+              <div>
+                <h2 className="text-page-title font-bold text-ink-heading tracking-tight leading-tight">
+                  Create account
+                </h2>
+                <p className="mt-1.5 text-ui-body font-medium text-ink-small">
+                  Sign up with Google or create your account below.
+                </p>
+              </div>
 
-          <div className="mt-6 border-t border-slate-800/80 pt-5 text-center text-xs text-slate-400 font-medium">
-            Already have an account?{' '}
-            <Link to="/login" className="font-bold text-indigo-400 hover:text-indigo-300">
-              Sign in
-            </Link>
-          </div>
-        </Card>
+              {error && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-[10px] border border-lost-border bg-lost-bg p-3 text-caption font-normal text-lost-text">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-lost-text" />
+                  <span>{error}</span>
+                </div>
+              )}
 
-        {/* Security Footer Note */}
-        <p className="mt-6 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5 font-medium">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          Protected by Supabase Auth &amp; Row Level Security
-        </p>
+              <div className="mt-5">
+                <GoogleSignInButton
+                  onClick={handleGoogleSignUp}
+                  loading={googleLoading}
+                  disabled={loading}
+                />
+              </div>
+
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-line" />
+                </div>
+                <div className="relative flex justify-center text-badge font-semibold uppercase tracking-wider">
+                  <span className="bg-surface px-3 text-ink-small">Or register with email</span>
+                </div>
+              </div>
+
+              <Card className="p-5 sm:p-6 bg-page border-line">
+                <form onSubmit={handleSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="block text-badge font-semibold uppercase tracking-wider text-ink-heading mb-1.5">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-3.5 h-4 w-4 text-ink-small" />
+                      <input
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Jane Doe"
+                        autoComplete="name"
+                        required
+                        className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface pl-10 pr-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-badge font-semibold uppercase tracking-wider text-ink-heading mb-1.5">
+                      Email address
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-ink-small" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        autoComplete="email"
+                        required
+                        className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface pl-10 pr-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-badge font-semibold uppercase tracking-wider text-ink-heading mb-1.5">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-ink-small" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="At least 6 characters"
+                        autoComplete="new-password"
+                        required
+                        className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface pl-10 pr-12 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-1.5 top-0.5 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-ink-small hover:text-ink-heading transition-colors cursor-pointer rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-badge font-semibold uppercase tracking-wider text-ink-heading mb-1.5">
+                      Confirm Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-ink-small" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter password"
+                        autoComplete="new-password"
+                        required
+                        className="w-full min-h-[44px] rounded-[10px] border border-line bg-surface pl-10 pr-3.5 py-2.5 text-ui-body font-medium text-ink-heading placeholder:text-ink-small focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    size="lg"
+                    loading={loading}
+                    disabled={googleLoading}
+                    className="w-full"
+                    icon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    Create Account
+                  </Button>
+                </form>
+              </Card>
+
+              <p className="mt-5 text-center text-caption font-normal text-ink-small">
+                Already have an account?{' '}
+                <Link to="/login" className="font-semibold text-primary hover:text-primary-hover">
+                  Sign in
+                </Link>
+              </p>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

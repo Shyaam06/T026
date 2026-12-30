@@ -30,6 +30,7 @@ from tests.test_phase1_smoke import (
 from tests.test_phase2_items import (
     test_create_item_requires_auth,
     test_get_my_items_requires_auth,
+    test_list_community_items_requires_auth,
     test_get_item_requires_auth,
     test_update_item_status_requires_auth,
     test_endpoints_reject_invalid_token,
@@ -54,6 +55,13 @@ from tests.test_phase5_matching import (
     test_profile_update_requires_auth,
     test_matching_and_notification_routes_in_openapi,
 )
+from tests.test_admin import (
+    test_me_role_requires_auth_and_identifies_admin,
+    test_all_admin_routes_enforce_401_403_200,
+    test_blocked_user_cannot_report_or_claim,
+    test_hidden_items_excluded_for_users_and_matching,
+    test_admin_safety_rules_and_audit_logging,
+)
 
 if __name__ == "__main__":
     client = TestClient(app)
@@ -69,6 +77,7 @@ if __name__ == "__main__":
         # Phase 2
         ("test_create_item_requires_auth", lambda: test_create_item_requires_auth(client)),
         ("test_get_my_items_requires_auth", lambda: test_get_my_items_requires_auth(client)),
+        ("test_list_community_items_requires_auth", lambda: test_list_community_items_requires_auth(client)),
         ("test_get_item_requires_auth", lambda: test_get_item_requires_auth(client)),
         ("test_update_item_status_requires_auth", lambda: test_update_item_status_requires_auth(client)),
         ("test_endpoints_reject_invalid_token", lambda: test_endpoints_reject_invalid_token(client)),
@@ -92,6 +101,13 @@ if __name__ == "__main__":
         ("test_claims_routes_require_auth", lambda: test_claims_routes_require_auth(client)),
         ("test_profile_update_requires_auth", lambda: test_profile_update_requires_auth(client)),
         ("test_matching_and_notification_routes_in_openapi", lambda: test_matching_and_notification_routes_in_openapi(client)),
+
+        # Admin Dashboard & Safety
+        ("test_me_role_requires_auth_and_identifies_admin", lambda: test_me_role_requires_auth_and_identifies_admin(client)),
+        ("test_all_admin_routes_enforce_401_403_200", lambda: test_all_admin_routes_enforce_401_403_200(client)),
+        ("test_blocked_user_cannot_report_or_claim", lambda: test_blocked_user_cannot_report_or_claim(client)),
+        ("test_hidden_items_excluded_for_users_and_matching", lambda: test_hidden_items_excluded_for_users_and_matching(client)),
+        ("test_admin_safety_rules_and_audit_logging", lambda: test_admin_safety_rules_and_audit_logging(client)),
     ]
 
     passed = 0
